@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review Carousel</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f2f2f2;
+      text-align: center;
+    }
+
+    .box {
+      background: white;
+      width: 350px;
+      margin: 30px auto;
+      padding: 20px;
+      border-radius: 8px;
+    }
+
+    button {
+      padding: 8px 16px;
+      margin: 5px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="box">
+    <h2>Reviews</h2>
+    <h3 id="reviewName">Name</h3>
+    <p id="reviewJob">Job</p>
+    <p id="reviewText">Review text</p>
+    <button id="prev">Prev</button>
+    <button id="next">Next</button>
+    <br>
+    <button id="random">Surprise me</button>
+  </div>
+
+  <script src="js"></script>
+</body>
+</html>

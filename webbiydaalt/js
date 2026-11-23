@@ -1,0 +1,66 @@
+const reviews = [
+  {
+    name: "Bat",
+    job: "Student",
+    text: "This course helped me understand JavaScript very well."
+  },
+  {
+    name: "Sara",
+    job: "Designer",
+    text: "Simple and clear. I learned a lot in a short time."
+  },
+  {
+    name: "Bold",
+    job: "Developer",
+    text: "Great practice for beginners. I recommend it."
+  },
+  {
+    name: "Anu",
+    job: "Teacher",
+    text: "My students enjoyed building these small projects."
+  }
+];
+
+let index = 0;
+
+const reviewName = document.getElementById("reviewName");
+const reviewJob = document.getElementById("reviewJob");
+const reviewText = document.getElementById("reviewText");
+const prevBtn = document.getElementById("prev");
+const nextBtn = document.getElementById("next");
+const randomBtn = document.getElementById("random");
+
+function showReview() {
+  reviewName.textContent = reviews[index].name;
+  reviewJob.textContent = reviews[index].job;
+  reviewText.textContent = reviews[index].text;
+}
+
+nextBtn.addEventListener("click", function () {
+  index = index + 1;
+
+  if (index > reviews.length - 1) {
+    index = 0;
+  }
+
+  showReview();
+});
+
+prevBtn.addEventListener("click", function () {
+  index = index - 1;
+
+  if (index < 0) {
+    index = reviews.length - 1;
+  }
+
+  showReview();
+});
+
+randomBtn.addEventListener("click", function () {
+  // Math.random() gives a number from 0 to 1
+  // Multiply by the list size, then Math.floor() removes the decimals
+  index = Math.floor(Math.random() * reviews.length);
+  showReview();
+});
+
+showReview();
