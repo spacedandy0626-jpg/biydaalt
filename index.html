@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartSchedule · Хичээлийн хуваарь</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    button, select, input { font: inherit; }
+    .field { width:100%; border:1px solid #dedbd4; background:#fff; border-radius:10px; padding:10px 12px; color:#292923; outline:none; }
+    .field:focus { border-color:#647b68; box-shadow:0 0 0 3px #647b681c; }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid #dedbd4; border-radius:10px; padding:9px 13px; background:#fff; color:#373a34; font-size:13px; font-weight:600; transition:.15s; }
+    .btn:hover { background:#f5f3ee; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .btn-primary { background:#344d3c; border-color:#344d3c; color:#fff; }
+    .btn-primary:hover { background:#293e30; }
+    .btn-soft { background:#eef1eb; border-color:#e1e7df; color:#344d3c; }
+    .day-btn { border:1px solid #e2dfd8; padding:8px 14px; border-radius:999px; color:#6a6b63; background:#fff; font-size:13px; font-weight:600; }
+    .day-btn.active { background:#344d3c; color:#fff; border-color:#344d3c; }
+    .schedule-wrap { overflow:auto; }
+    table.timetable { width:100%; min-width:760px; border-collapse:separate; border-spacing:0; table-layout:fixed; }
+    .timetable th { background:#f4f3ee; color:#6b6b61; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:12px 8px; border-bottom:1px solid #e9e6df; }
+    .timetable th:first-child { width:84px; }
+    .timetable td { height:104px; padding:7px; vertical-align:top; border-bottom:1px solid #eeece6; border-right:1px solid #eeece6; background:#fff; }
+    .timetable td:first-child { background:#faf9f6; border-left:0; text-align:center; color:#74746c; font-size:12px; }
+    .timetable tr:last-child td { border-bottom:0; }
+    .timetable td:last-child, .timetable th:last-child { border-right:0; }
+    .slot-card { border:1px solid #dfe7dc; border-left:3px solid #607a64; background:#f3f6f0; border-radius:8px; padding:8px; margin-bottom:6px; font-size:12px; cursor:grab; }
+    .slot-card.locked { border-color:#eadfc8; border-left-color:#b48a4a; background:#faf6ed; cursor:not-allowed; }
+    .slot-card.bad { border-color:#e6b9b2; border-left-color:#b85d50; background:#fbefed; }
+    .timetable td.drop { background:#eef5ed; outline:2px dashed #78927a; outline-offset:-4px; }
+    .timetable td.no { background:#fbefed; outline:2px dashed #bd6b60; outline-offset:-4px; }
+    .notice { padding:11px 14px; border-radius:10px; font-size:13px; margin-bottom:16px; white-space:normal; }
+    .notice.err { color:#963f36; background:#fbefed; border:1px solid #f0d4d0; }
+    .notice.ok { color:#385b40; background:#eff4ed; border:1px solid #dce8d9; }
+    .hide { display:none !important; }
+    @media (max-width:640px) {
+      .timetable td { height:92px; padding:5px; }
+      .slot-card { padding:6px; }
+    }
+    .pbanner{position:relative;overflow:hidden;border-radius:16px}
+    .ptrack{display:flex;transition:transform .5s ease}
+    .pslide{flex:0 0 100%;padding:22px 64px 34px 26px;min-height:116px;color:#fff;display:flex;flex-direction:column;justify-content:center}
+    .pdots button{width:7px;height:7px;border-radius:99px;background:#ffffff80;border:0;padding:0;transition:.2s}
+    .pdots button.on{width:20px;background:#fff}
+    .pnav{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;border-radius:99px;border:0;background:#ffffff26;color:#fff;font-size:20px;line-height:1}
+    .pnav:hover{background:#ffffff40}
+    .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+    .cal-h{background:#f4f3ee;color:#6b6b61;font-size:11px;font-weight:700;text-align:center;padding:10px 4px;border-bottom:1px solid #e9e6df}
+    .cal-d{min-height:96px;padding:6px;text-align:left;background:#fff;border:0;border-right:1px solid #eeece6;border-bottom:1px solid #eeece6;cursor:pointer;display:flex;flex-direction:column;gap:3px;min-width:0}
+    .cal-d:hover{background:#f7f9f5}
+    .cal-d.out{background:#faf9f6;color:#b3b2a8}
+    .cal-d.sel{outline:2px solid #344d3c;outline-offset:-2px;background:#f3f6f0}
+    .cal-d .num{width:24px;height:24px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+    .cal-d.today .num{background:#344d3c;color:#fff}
+    .chip{display:block;font-size:10.5px;line-height:1.3;padding:2px 5px;border-radius:5px;background:#e6eee3;color:#344d3c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .more{font-size:10.5px;color:#85847b;padding-left:4px}
+    .cact{font-size:11px;font-weight:600;color:#6b705f}
+    .cact:hover{color:#344d3c;text-decoration:underline}
+    .modal-bg{position:fixed;inset:0;background:#2929234d;display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+    @media (max-width:640px){.cal-d{min-height:64px;padding:4px}.chip{display:none}.pslide{padding-right:56px}}
+    @media (prefers-reduced-motion:reduce){.ptrack{transition:none}}
+  </style>
+</head>
+<body class="min-h-screen bg-[#f6f5f1] text-[#292923]">
+  <div id="login" class="min-h-screen flex items-center justify-center px-5 py-10">
+    <section class="w-full max-w-md">
+      <div class="mb-8">
+        <div class="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#344d3c] text-white font-bold tracking-tight">SS</div>
+        <p class="mt-5 text-xs font-bold uppercase tracking-[.16em] text-[#71806f]">KOOSEN · Сургалтын систем</p>
+        <h1 class="mt-2 text-3xl font-semibold tracking-tight">SmartSchedule</h1>
+        <p class="mt-2 text-sm leading-6 text-[#77776e]">Хичээлийн хуваариа нэг дороос харах, зохион байгуулах.</p>
+      </div>
+      <div class="rounded-2xl border border-[#e6e3dc] bg-white p-6 shadow-[0_12px_35px_-28px_#343b32]">
+        <h2 class="text-lg font-semibold">Нэвтрэх</h2>
+        <p class="mt-1 mb-5 text-sm text-[#85847b]">Сургуулийн бүртгэлтэй эрхээ ашиглана уу.</p>
+        <label class="mb-1.5 block text-sm font-medium" for="u">Нэвтрэх нэр</label>
+        <input class="field mb-4" id="u" autocomplete="username" placeholder="Нэвтрэх нэр">
+        <label class="mb-1.5 block text-sm font-medium" for="pw">Нууц үг</label>
+        <input class="field mb-5" id="pw" type="password" autocomplete="current-password" placeholder="Нууц үг">
+        <button class="btn btn-primary w-full py-3" onclick="login()">Нэвтрэх</button>
+        <div id="lerr" class="notice err hide mt-4 mb-0"></div>
+      </div>
+      <p class="mt-5 text-center text-xs text-[#9a998f]">ШУТИС-ийн KOOSEN Technology College</p>
+    </section>
+  </div>
+
+  <div id="app" class="hide min-h-screen">
+    <header class="border-b border-[#e8e5de] bg-white">
+      <div class="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-5 py-4 lg:px-8">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#344d3c] text-sm font-bold text-white">SS</div>
+          <div>
+            <div class="font-semibold tracking-tight">SmartSchedule</div>
+            <div class="text-xs text-[#85847b]">Хичээлийн хуваарь</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="hidden text-right sm:block">
+            <div id="who" class="text-sm font-semibold"></div>
+            <div class="text-xs text-[#929187]">Нэвтэрсэн хэрэглэгч</div>
+          </div>
+          <button class="btn" onclick="logout()">Гарах <span aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </header>
+
+    <section id="pban" class="mx-auto max-w-[1440px] px-5 pt-5 lg:px-8" aria-roledescription="carousel" aria-label="Мэдээ, урамшуулал">
+      <div class="pbanner">
+        <div id="ptrack" class="ptrack"></div>
+        <button class="pnav" style="left:10px" onclick="goP(pi-1);playP()" aria-label="Өмнөх слайд">‹</button>
+        <button class="pnav" style="right:10px" onclick="goP(pi+1);playP()" aria-label="Дараагийн слайд">›</button>
+        <div id="pdots" class="pdots absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5"></div>
+      </div>
+    </section>
+
+    <main class="mx-auto max-w-[1440px] px-5 py-7 lg:px-8 lg:py-9">
+      <div class="mb-7 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-[.14em] text-[#71806f]">Сургалтын алба</p>
+          <h1 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Хичээлийн хуваарь</h1>
+          <p class="mt-2 text-sm text-[#77776e]">Анги, багш эсвэл танхимаар хуваарийг шүүж хараарай.</p>
+        </div>
+        <div class="text-xs text-[#8a897f]">KOOSEN Technology College</div>
+      </div>
+
+      <div id="msg"></div>
+
+      <section id="mgr" class="mb-5 rounded-2xl border border-[#e6e3dc] bg-white p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-semibold">Хуваарийн удирдлага</h2>
+            <p class="mt-1 text-xs text-[#85847b]">Шинэ хувилбар үүсгэх, нийтлэх эсвэл Excel-ээс мэдээлэл оруулах.</p>
+          </div>
+          <span class="rounded-full bg-[#f2f3ee] px-3 py-1 text-xs font-medium text-[#647461]">Менежерийн хэсэг</span>
+        </div>
+        <div class="grid gap-3 md:grid-cols-[minmax(180px,1fr)_130px_auto_auto]">
+          <input class="field" id="gname" value="Шинэ хуваарь" aria-label="Хуваарийн нэр">
+          <label class="text-xs font-medium text-[#77776e]">Боловсруулах хугацаа
+            <input class="field mt-1" id="tl" type="number" value="20" min="1" max="600">
+          </label>
+          <button class="btn btn-primary self-end" id="genbtn" onclick="generate()">Хуваарь үүсгэх</button>
+          <button class="btn self-end" onclick="publish()">Нийтлэх</button>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-[#efede7] pt-4">
+          <button class="btn" onclick="del()">Энэ хуваарийг устгах</button>
+          <label class="btn cursor-pointer">Excel импорт
+            <input class="hidden" type="file" id="imp" accept=".xlsx" onchange="importXlsx(this)">
+          </label>
+          <a class="text-sm font-medium text-[#536e58] underline decoration-[#c5d0c2] underline-offset-4 hover:text-[#344d3c]" href="#" onclick="dl('/api/import/template','import_template.xlsx');return false">Импортын загвар татах</a>
+        </div>
+      </section>
+
+      <section class="mb-5 rounded-2xl border border-[#e6e3dc] bg-white p-4 sm:p-5">
+        <div class="grid gap-4 md:grid-cols-[1fr_180px_1fr_auto] md:items-end">
+          <label class="text-xs font-semibold text-[#77776e]">Хуваарийн хувилбар
+            <select class="field mt-1.5" id="sch" onchange="loadSchedule(this.value)"></select>
+          </label>
+          <label class="text-xs font-semibold text-[#77776e]">Харах хэлбэр
+            <select class="field mt-1.5" id="mode" onchange="fillFilter();render()">
+              <option value="group">Анги</option><option value="teacher">Багш</option><option value="room">Танхим</option>
+            </select>
+          </label>
+          <label class="text-xs font-semibold text-[#77776e]">Сонголт
+            <select class="field mt-1.5" id="flt" onchange="render()"></select>
+          </label>
+          <div class="flex gap-2">
+            <button class="btn" onclick="exp('xlsx')">Excel ↓</button>
+            <button class="btn" onclick="exp('pdf')">PDF ↓</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" id="stats"></section>
+
+      <section class="overflow-hidden rounded-2xl border border-[#e6e3dc] bg-white">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#eeece6] px-4 py-4 sm:px-5">
+          <div>
+            <h2 class="font-semibold" id="vttl">Долоо хоногийн хуваарь</h2>
+            <p class="mt-1 text-xs text-[#85847b]" id="vhint">Нэг нүд нь тухайн өдрийн нэг пар.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-[11px] text-[#77776e]">
+            <span class="rounded-full bg-[#f3f6f0] px-2.5 py-1">● Хичээл</span>
+            <span class="rounded-full bg-[#faf6ed] px-2.5 py-1">● Түгжсэн</span>
+            <span class="rounded-full bg-[#fbefed] px-2.5 py-1">● Зөрчил</span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#eeece6] px-4 py-3 sm:px-5">
+          <div class="flex gap-2">
+            <button class="day-btn active" id="vw" onclick="setView('week')">Долоо хоног</button>
+            <button class="day-btn" id="vm" onclick="setView('month')">Сар</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button class="btn btn-primary" id="addbtn" onclick="openEd()">+ Хичээл нэмэх</button>
+          </div>
+        </div>
+        <div id="conf" class="px-4 pt-4 sm:px-5"></div>
+        <div class="schedule-wrap" id="weekv">
+          <table class="timetable" id="grid"></table>
+        </div>
+        <div id="monthv" class="hide">
+          <div class="flex items-center justify-between gap-2 px-4 py-3 sm:px-5">
+            <div class="flex items-center gap-2">
+              <button class="btn" onclick="navMonth(-1)" aria-label="Өмнөх сар">‹</button>
+              <button class="btn" onclick="navMonth(1)" aria-label="Дараагийн сар">›</button>
+              <button class="btn" onclick="goToday()">Өнөөдөр</button>
+            </div>
+            <h3 id="mttl" class="font-semibold"></h3>
+          </div>
+          <div id="cal" class="cal border-t border-[#eeece6]"></div>
+          <div class="border-t border-[#eeece6] px-4 py-4 sm:px-5">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 id="dttl" class="font-semibold"></h3>
+              <button id="dadd" class="btn" onclick="addOnDay()">+ Хичээл нэмэх</button>
+            </div>
+            <div id="dbody" class="grid gap-2"></div>
+          </div>
+        </div>
+        <div id="empty" class="hidden px-6 py-14 text-center">
+          <div class="text-2xl">▦</div>
+          <p class="mt-3 font-medium">Одоогоор хуваарь алга</p>
+          <p class="mt-1 text-sm text-[#85847b]">Хуваарь үүсгэсний дараа энд харагдана.</p>
+        </div>
+      </section>
+      <p class="mt-4 text-xs leading-5 text-[#8b8a80]">Менежер хичээлийн картыг чирж өөр цагт байрлуулж болно. Түгжсэн хичээлийг зөөх боломжгүй. Боломжгүй давхцал үүсэх бол систем анхааруулна.</p>
+      <footer class="mt-10 border-t border-[#e7e4dd] pt-5 text-xs text-[#9a998f]">SmartSchedule · ШУТИС-ийн KOOSEN Technology College</footer>
+    </main>
+  </div>
+
+  <div id="modal" class="modal-bg hide" onclick="if(event.target===this)closeEd()">
+    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="mt">
+      <h2 id="mt" class="font-semibold"></h2>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <label class="text-xs font-semibold text-[#77776e] sm:col-span-2">Хичээлийн нэр<input class="field mt-1" id="f_sub"></label>
+        <label class="text-xs font-semibold text-[#77776e]">Анги<select class="field mt-1" id="f_grp"></select></label>
+        <label class="text-xs font-semibold text-[#77776e]">Багш<input class="field mt-1" id="f_tch" list="dl_t"></label>
+        <label class="text-xs font-semibold text-[#77776e]">Танхим<input class="field mt-1" id="f_rm" list="dl_r"></label>
+        <label class="text-xs font-semibold text-[#77776e]">Өдөр<select class="field mt-1" id="f_day"></select></label>
+        <label class="text-xs font-semibold text-[#77776e] sm:col-span-2">Пар<select class="field mt-1" id="f_per"></select></label>
+      </div>
+      <datalist id="dl_g"></datalist><datalist id="dl_t"></datalist><datalist id="dl_r"></datalist>
+      <div id="ferr" class="notice err hide mt-3 mb-0"></div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button class="btn" onclick="closeEd()">Болих</button>
+        <button class="btn btn-primary" onclick="saveEd()">Хадгалах</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const DAYS=["Даваа","Мягмар","Лхагва","Пүрэв","Баасан"], START=["07:40","09:20","11:00","12:50","14:30","16:10"];
+let token=localStorage.getItem("tok"), user=null, cur=null, slots=[], slotId={}, dragged=null;
+const $=id=>document.getElementById(id);
+const CLASS_GROUPS=["1-1","1-2","1-3","1-4","2-1","2-2","2-3","2-4","3-1","3-2","3-3","3-4","4-1","4-2","4-3","4-4","5-1","5-2","5-3"];
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,headers:{...(opt.body&&!(opt.body instanceof FormData)?{"Content-Type":"application/json"}:{}),...(token?{Authorization:"Bearer "+token}:{}),...(opt.headers||{})}});
+  if(r.status===401){logout();throw new Error("Нэвтрэх шаардлагатай")}
+  const ct=r.headers.get("content-type")||"";
+  const body=ct.includes("json")?await r.json():await r.blob();
+  if(!r.ok){
+    const d=body&&body.detail;
+    const message=typeof d==="string"?d:
+      (d&&typeof d==="object"?(d.message||[...(d.errors||[]),...(d.messages||[])].join("\\n")):null) ||
+      (body&&body.message) || `Серверийн алдаа (${r.status})`;
+    const err=new Error(message);err.status=r.status;err.detail=d;throw err;
+  }
+  return body;
+}
+function note(t,cls="ok"){
+  $("msg").innerHTML="";
+  if(!t)return;
+  const box=document.createElement("div"); box.className="notice "+cls; box.textContent=String(t); $("msg").appendChild(box);
+}
+async function login(){
+  try{
+    const r=await fetch("/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:$("u").value,password:$("pw").value})});
+    const j=await r.json(); if(!r.ok)throw new Error(j.detail);
+    token=j.token; localStorage.setItem("tok",token); start();
+  } catch(e){$("lerr").textContent=e.message;$("lerr").classList.remove("hide")}
+}
+function logout(){localStorage.removeItem("tok");location.reload()}
+async function start(){
+  try{user=await api("/api/auth/me")}catch(e){if(e.status!==401)note(e.message,"err");return}
+  $("login").classList.add("hide");$("app").classList.remove("hide");
+  $("who").textContent=user.name+" · "+user.role;
+  const isMgr=["manager","admin"].includes(user.role); $("mgr").classList.toggle("hide",!isMgr);$("addbtn").classList.toggle("hide",!isMgr);
+  slots=await api("/api/time-slots"); slots.forEach(s=>slotId[s.day+"-"+s.period]=s.id);
+  await refreshList();
+}
+async function refreshList(selectId){
+  const list=await api("/api/schedules");
+  $("sch").innerHTML="";
+  list.forEach(s=>$("sch").add(new Option(`#${s.id} · ${s.name} · ${s.status}`,s.id)));
+  if(list.length){const id=selectId||list[0].id;$("sch").value=id;await loadSchedule(id)}
+  else{cur=null;render()}
+}
+async function loadSchedule(id){if(!id)return;cur=await api("/api/schedules/"+id);fillFilter();render()}
+function fillFilter(){
+  if(!cur)return;
+  const m=$("mode").value, key={group:"group",teacher:"teacher",room:"room"}[m];
+  const vals=(key==="group"?CLASS_GROUPS:[...new Set(cur.entries.map(e=>e[key]))].sort());
+  const old=$("flt").value;$("flt").innerHTML="";
+  vals.forEach(v=>$("flt").add(new Option(v,v)));if(vals.includes(old))$("flt").value=old;
+}
+function stat(label,value,tone=""){
+  const el=document.createElement("div");
+  el.className="rounded-xl border border-[#e8e5de] bg-white px-4 py-3";
+  const val=document.createElement("div");
+  val.className="text-2xl font-semibold tracking-tight "+(tone==="bad"?"text-[#a64f45]":tone==="good"?"text-[#4c7052]":"text-[#33372f]");
+  val.textContent=value;
+  const cap=document.createElement("div");cap.className="mt-1 text-[11px] font-medium text-[#89887e]";cap.textContent=label;
+  el.append(val,cap);return el;
+}
+function render(){
+  const g=$("grid"), empty=$("empty");
+  if(!cur){
+    g.innerHTML="";$("stats").innerHTML="";$("conf").innerHTML="";
+    empty.classList.remove("hidden");return;
+  }
+  empty.classList.add("hidden");
+  const s=cur.stats; $("stats").innerHTML="";
+  $("stats").append(
+    stat("Давхцал",s.conflict_count,s.conflict_count>0?"bad":"good"),
+    stat("Сурагчийн цонх цаг",s.window_periods),
+    stat("Багшийн ядралт",s.fatigue_score),
+    stat("Хүссэн цагаас зөрсөн",s.preference_misses),
+    stat("Ачааллын зөрүү",s.load_imbalance),
+    stat("Нийт оноо · бага нь сайн",s.total_score)
+  );
+  $("conf").innerHTML="";
+  if(cur.conflicts.length){
+    const box=document.createElement("div");box.className="notice err";
+    const title=document.createElement("b");title.textContent="Шалгах шаардлагатай зөрчил";
+    const ul=document.createElement("ul");ul.className="mt-2 list-disc pl-5";
+    cur.conflicts.forEach(c=>{const li=document.createElement("li");li.textContent=c.code+": "+c.message;ul.appendChild(li)});
+    box.append(title,ul);$("conf").appendChild(box);
+  }
+  const key=$("mode").value, val=$("flt").value, mgr=["manager","admin"].includes(user.role);
+  let h="<thead><tr><th>Пар</th>"+DAYS.map(d=>`<th>${d}</th>`).join("")+"</tr></thead><tbody>";
+  for(let p=1;p<=6;p++){
+    h+=`<tr><td><b>${p}-р пар</b><br><span class="text-[11px]">${START[p-1]}</span></td>`;
+    for(let d=1;d<=5;d++){
+      const items=cur.entries.filter(e=>e[key]===val&&e.day===d&&e.period===p);
+      h+=`<td data-d="${d}" data-p="${p}" ondragover="over(event)" ondragleave="leave(event)" ondrop="drop(event)">`;
+      h+="</td>";
+    }
+    h+="</tr>";
+  }
+  h+="</tbody>";g.innerHTML=h;
+  // Cards are added after the table markup is present.
+  for(const e of cur.entries.filter(e=>e[key]===val)){
+    const cell=g.querySelector(`td[data-d="${e.day}"][data-p="${e.period}"]`);
+    if(!cell)continue;
+    cell.appendChild(mkCard(e,key,mgr));
+  }
+  if(view==="month")renderMonth();
+}
+async function generate(){
+  $("genbtn").disabled=true;note("Хуваарийг тооцоолж байна…","ok");
+  try{const keep=cur?cur.schedule.id:null;
+    const r=await api("/api/schedules/generate",{method:"POST",body:JSON.stringify({name:$("gname").value,time_limit:+$("tl").value,keep_locked_from:keep})});
+    note(`Хуваарь үүслээ · ${r.solver.status}, ${r.solver.seconds} секунд.`);await refreshList(r.schedule.id);
+  }catch(e){note(e.message,"err")} $("genbtn").disabled=false;
+}
+function drag(ev,id){dragged=cur.entries.find(e=>e.id===id);ev.dataTransfer.setData("text",id)}
+async function over(ev){
+  ev.preventDefault();if(!dragged)return;const td=ev.currentTarget;if(td.dataset.chk)return;td.dataset.chk=1;
+  const sid=slotId[td.dataset.d+"-"+td.dataset.p];
+  try{const c=await api(`/api/schedules/${cur.schedule.id}/entries/${dragged.id}/check`,{method:"POST",body:JSON.stringify({time_slot_id:sid,room_id:dragged.room_id})});
+    td.classList.add(c.ok?"drop":"no");td.title=c.violations.map(v=>v.code+": "+v.message).join("\n");
+  }catch{}
+}
+function leave(ev){const td=ev.currentTarget;td.classList.remove("drop","no");delete td.dataset.chk}
+async function drop(ev){
+  ev.preventDefault();const td=ev.currentTarget;leave(ev);if(!dragged)return;
+  const sid=slotId[td.dataset.d+"-"+td.dataset.p],e=dragged;dragged=null;
+  try{cur=await api(`/api/schedules/${cur.schedule.id}/entries/${e.id}`,{method:"PUT",body:JSON.stringify({time_slot_id:sid,room_id:e.room_id})});render();note("Хичээлийн цаг шинэчлэгдлээ.");}
+  catch(x){const v=(x.detail&&x.detail.violations||[]).map(v=>v.code+": "+v.message).join("\n");note((x.message||"")+(v?"\n"+v:""),"err")}
+}
+async function toggleLock(id,val){try{await api(`/api/schedules/${cur.schedule.id}/entries/${id}/lock`,{method:"PUT",body:JSON.stringify({locked:val})});await loadSchedule(cur.schedule.id)}catch(e){note(e.message,"err")}}
+async function publish(){if(!cur)return;try{await api(`/api/schedules/${cur.schedule.id}/publish`,{method:"POST"});note("Хуваарь нийтлэгдлээ.");await refreshList(cur.schedule.id)}catch(e){note(e.message,"err")}}
+async function del(){if(!cur||!confirm("Энэ хуваарийг устгах уу?"))return;try{await api("/api/schedules/"+cur.schedule.id,{method:"DELETE"});await refreshList()}catch(e){note(e.message,"err")}}
+async function dl(url,name){try{const b=await api(url);const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;a.click();URL.revokeObjectURL(a.href)}catch(e){note(e.message,"err")}}
+function exp(f){if(cur)dl(`/api/schedules/${cur.schedule.id}/export?format=${f}`,`schedule_${cur.schedule.id}.${f}`)}
+async function importXlsx(inp){
+  const f=inp.files[0];if(!f)return;const fd=new FormData();fd.append("file",f);
+  try{const r=await api("/api/import/excel",{method:"POST",body:fd});note("Импорт амжилттай: "+r.imported.rows+" мөр.");await refreshList(r.imported.schedule_id)}
+  catch(e){note(e.message,"err")}inp.value="";
+}
+$("pw").addEventListener("keydown",e=>{if(e.key==="Enter")login()});
+// ---- Schedule editing (saved on the server) ----
+const DAYS7=[...DAYS,"Бямба","Ням"];
+const PROMOS=[
+  {t:"Улирлын шалгалтын бэлтгэл",d:"Шалгалтын хуваарийг урьдчилан шалгаад, давхцалтай цагаа багшдаа мэдэгдээрэй.",c:"linear-gradient(110deg,#344d3c,#5a7d60)"},
+  {t:"Номын сангийн цаг сунгагдлаа",d:"Даваагаас баасан гаригт 08:00–21:00 цагийн хооронд нээлттэй.",c:"linear-gradient(110deg,#5e4b26,#b48a4a)"},
+  {t:"Сонгон судлах хичээлийн бүртгэл",d:"Дараагийн улирлын сонгон судлах хичээлээ энэ сард багтаан сонгоорой.",c:"linear-gradient(110deg,#2e4a4f,#4f7f84)"},
+  {t:"Карьер өдөрлөг",d:"Компаниудтай уулзаж, ярилцлагын бэлтгэлээ хийх боломж.",c:"linear-gradient(110deg,#3d4a35,#7d8f5c)"}
+];
+let view="week",mY,mM,selD,ed=null,pi=0,pt;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ds=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const isMgr=()=>["manager","admin"].includes(user.role);
+async function delEntry(e){
+  if(!confirm(`"${e.subject}" хичээлийг устгах уу?`))return;
+  try{cur=await api(`/api/schedules/${cur.schedule.id}/entries/${e.id}`,{method:"DELETE"});fillFilter();render();note("Хичээл устгагдлаа.")}
+  catch(x){note(x.message,"err")}
+}
+function openEd(e,pre){
+  if(!cur){note("Эхлээд хуваарь сонгоно уу.","err");return}
+  ed=e||null;const key=$("mode").value,val=$("flt").value,p=pre||{};
+  $("mt").textContent=e?"Хичээл засах":"Хичээл нэмэх";
+  $("f_sub").value=e?e.subject:"";
+  $("f_grp").innerHTML="";
+  CLASS_GROUPS.forEach(g=>$("f_grp").add(new Option(g,g)));
+  const selectedGroup=e?e.group:(key==="group"?val:"");
+  $("f_grp").value=CLASS_GROUPS.includes(selectedGroup)?selectedGroup:CLASS_GROUPS[0];
+  $("f_tch").value=e?e.teacher:(key==="teacher"?val:"");
+  $("f_rm").value=e?e.room:(key==="room"?val:"");
+  $("f_day").value=e?e.day:(p.day||1);$("f_per").value=e?e.period:(p.period||1);
+  for(const [id,k] of [["dl_g","group"],["dl_t","teacher"],["dl_r","room"]])
+    $(id).innerHTML=[...new Set(cur.entries.map(x=>x[k]))].sort().map(v=>`<option value="${esc(v)}">`).join("");
+  $("ferr").classList.add("hide");$("modal").classList.remove("hide");$("f_sub").focus();
+}
+function closeEd(){$("modal").classList.add("hide");ed=null}
+async function saveEd(){
+  const o={subject:$("f_sub").value.trim(),group:$("f_grp").value.trim(),teacher:$("f_tch").value.trim(),room:$("f_rm").value.trim(),day:+$("f_day").value,period:+$("f_per").value};
+  const err=m=>{$("ferr").textContent=m;$("ferr").classList.remove("hide")};
+  if(!o.subject||!o.group||!o.teacher||!o.room){err("Бүх талбарыг бөглөнө үү.");return}
+  const was=ed,url=`/api/schedules/${cur.schedule.id}/entries`;
+  try{cur=was?await api(`${url}/${was.id}`,{method:"PUT",body:JSON.stringify(o)}):await api(url,{method:"POST",body:JSON.stringify(o)})}
+  catch(x){err(x.message);return}
+  closeEd();fillFilter();
+  const key=$("mode").value;if([...$("flt").options].some(x=>x.value===o[key]))$("flt").value=o[key];
+  render();note(was?"Хичээл шинэчлэгдлээ.":"Хичээл нэмэгдлээ.");
+}
+function mkCard(e,key,mgr){
+  const card=document.createElement("div");
+  card.className="slot-card "+(e.is_locked?"locked ":"")+(e.violations.length?"bad":"");
+  if(mgr&&!e.is_locked){card.draggable=true;card.ondragstart=ev=>drag(ev,e.id)}
+  const sub=document.createElement("div");sub.className="font-semibold leading-4 text-[#354337]";sub.textContent=e.subject;
+  const det=document.createElement("div");det.className="mt-1 leading-4 text-[#77776e]";
+  det.textContent=(key==="teacher"?e.group:e.teacher)+" · "+e.room+((key==="group"||key==="room")?"":" · "+e.group);
+  card.append(sub,det);
+  const bar=document.createElement("div");bar.className="mt-2 flex flex-wrap gap-3";
+  const mk=(t,f)=>{const b=document.createElement("button");b.className="cact";b.textContent=t;b.onclick=f;bar.append(b)};
+  if(mgr)mk(e.is_locked?"Түгжсэн 🔒":"Түгжих 🔓",()=>toggleLock(e.id,!e.is_locked));
+  if(mgr&&!e.is_locked){mk("Засах",()=>openEd(e));mk("Устгах",()=>delEntry(e))}
+  card.append(bar);
+  if(e.violations.length){const w=document.createElement("div");w.className="mt-1 text-[10px] text-[#a64f45]";w.textContent=e.violations.join(", ");card.append(w)}
+  return card;
+}
+function setView(v){
+  view=v;$("weekv").classList.toggle("hide",v!=="week");$("monthv").classList.toggle("hide",v!=="month");
+  $("vw").classList.toggle("active",v==="week");$("vm").classList.toggle("active",v==="month");
+  $("vttl").textContent=v==="week"?"Долоо хоногийн хуваарь":"Сарын хуваарь";
+  $("vhint").textContent=v==="week"?"Нэг нүд нь тухайн өдрийн нэг пар.":"Өдөр дээр дарж тухайн өдрийн хуваарийг харна уу.";
+  render();
+}
+function navMonth(d){
+  const x=new Date(mY,mM+d,1),t=new Date();mY=x.getFullYear();mM=x.getMonth();
+  selD=(t.getFullYear()===mY&&t.getMonth()===mM)?ds(t):ds(x);renderMonth();
+}
+function goToday(){const t=new Date();mY=t.getFullYear();mM=t.getMonth();selD=ds(t);renderMonth()}
+function pick(id){selD=id;const [y,m]=id.split("-").map(Number);mY=y;mM=m-1;renderMonth()}
+function addOnDay(){const [y,m,d]=selD.split("-").map(Number);openEd(null,{day:(new Date(y,m-1,d).getDay()+6)%7+1})}
+function renderMonth(){
+  if(!cur)return;
+  $("mttl").textContent=`${mY} оны ${mM+1}-р сар`;
+  const key=$("mode").value,val=$("flt").value,es=cur.entries.filter(e=>e[key]===val);
+  const off=(new Date(mY,mM,1).getDay()+6)%7,rows=Math.ceil((off+new Date(mY,mM+1,0).getDate())/7),today=ds(new Date());
+  let h=DAYS7.map(d=>`<div class="cal-h">${d.slice(0,3)}</div>`).join("");
+  for(let i=0;i<rows*7;i++){
+    const d=new Date(mY,mM,1-off+i),id=ds(d),wd=(d.getDay()+6)%7+1;
+    const it=es.filter(e=>e.day===wd).sort((a,b)=>a.period-b.period);
+    h+=`<button class="cal-d ${d.getMonth()!==mM?"out ":""}${id===today?"today ":""}${id===selD?"sel":""}" onclick="pick('${id}')" aria-label="${id}"><span class="num">${d.getDate()}</span>`
+      +it.slice(0,2).map(e=>`<span class="chip">${esc(e.subject)}</span>`).join("")+(it.length>2?`<span class="more">+${it.length-2}</span>`:"")
+      +(it.length&&it.length<=2?"":"")+`</button>`;
+  }
+  $("cal").innerHTML=h;renderDay();
+}
+function renderDay(){
+  const [yy,mo,dd]=selD.split("-").map(Number),wd=(new Date(yy,mo-1,dd).getDay()+6)%7+1;
+  $("dttl").textContent=`${yy} оны ${mo}-р сарын ${dd} · ${DAYS7[wd-1]}`;
+  $("dadd").classList.toggle("hide",wd>5);
+  const box=$("dbody");box.innerHTML="";
+  if(wd>5){box.innerHTML='<p class="py-6 text-center text-sm text-[#85847b]">Амралтын өдөр · хичээл байхгүй.</p>';return}
+  const key=$("mode").value,val=$("flt").value,mgr=isMgr();
+  for(let p=1;p<=6;p++){
+    const its=cur.entries.filter(e=>e[key]===val&&e.day===wd&&e.period===p);
+    const row=document.createElement("div");row.className="grid grid-cols-[72px_1fr] items-start gap-3 rounded-xl border border-[#eeece6] p-3";
+    const lab=document.createElement("div");lab.className="text-xs text-[#74746c]";lab.innerHTML=`<b>${p}-р пар</b><br>${START[p-1]}`;
+    const body=document.createElement("div");
+    its.forEach(e=>body.appendChild(mkCard(e,key,mgr)));
+    if(!its.length){const b=document.createElement("button");b.className="text-xs text-[#85847b] hover:text-[#344d3c]";b.textContent="Чөлөөтэй · + нэмэх";b.onclick=()=>openEd(null,{day:wd,period:p});body.appendChild(b)}
+    row.append(lab,body);box.appendChild(row);
+  }
+}
+// ---- Promo banner ----
+function initBanner(){
+  $("ptrack").innerHTML=PROMOS.map(p=>`<div class="pslide" style="background:${p.c}"><div class="text-lg font-semibold tracking-tight">${p.t}</div><p class="mt-1 max-w-xl text-sm text-white/80">${p.d}</p></div>`).join("");
+  $("pdots").innerHTML=PROMOS.map((_,i)=>`<button aria-label="${i+1}-р слайд" onclick="goP(${i});playP()"></button>`).join("");
+  goP(0);playP();const b=$("pban");b.onmouseenter=()=>clearInterval(pt);b.onmouseleave=playP;
+}
+function goP(i){pi=(i+PROMOS.length)%PROMOS.length;$("ptrack").style.transform=`translateX(-${pi*100}%)`;[...$("pdots").children].forEach((d,j)=>d.classList.toggle("on",j===pi))}
+function playP(){clearInterval(pt);if(!matchMedia("(prefers-reduced-motion:reduce)").matches)pt=setInterval(()=>goP(pi+1),5000)}
+// ---- Init ----
+{const t=new Date();mY=t.getFullYear();mM=t.getMonth();selD=ds(t)}
+$("f_day").innerHTML=DAYS.map((d,i)=>`<option value="${i+1}">${d}</option>`).join("");
+$("f_per").innerHTML=START.map((s,i)=>`<option value="${i+1}">${i+1}-р пар · ${s}</option>`).join("");
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeEd()});
+initBanner();
+if(token)start();
+</script>
+</body>
+</html>
